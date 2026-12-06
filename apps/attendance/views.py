@@ -1,4 +1,5 @@
 from rest_framework import generics, status, filters
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
@@ -69,6 +70,10 @@ class AttendanceSummaryView(generics.ListAPIView):
 
 class StudentAttendanceView(APIView):
     def get(self, request, student_id):
+        user = request.user
+        if user.role not in ['admin', 'teacher'] and not Student.objects.filter(
+                Q(user=user) | Q(parent=user), pk=student_id).exists():
+            raise PermissionDenied()
         attendance = Attendance.objects.filter(student_id=student_id).order_by('-date')
         total = attendance.count()
         present = attendance.filter(status='present').count()
