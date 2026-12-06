@@ -1,8 +1,9 @@
 from rest_framework import generics, status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
-from django.db.models import Avg
+from django.db.models import Avg, Q
 from .models import Exam, Grade
 from .serializers import ExamSerializer, GradeSerializer, BulkGradeSerializer
 from apps.accounts.permissions import IsAdminOrTeacher
@@ -68,6 +69,10 @@ class BulkGradeView(APIView):
 
 class StudentReportView(APIView):
     def get(self, request, student_id):
+        user = request.user
+        if user.role not in ['admin', 'teacher'] and not Student.objects.filter(
+                Q(user=user) | Q(parent=user), pk=student_id).exists():
+            raise PermissionDenied()
         grades = Grade.objects.filter(student_id=student_id).select_related('exam__subject')
         avg = grades.aggregate(avg=Avg('marks_obtained'))['avg']
         serializer = GradeSerializer(grades, many=True)
